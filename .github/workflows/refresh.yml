@@ -18,6 +18,7 @@ jobs:
       - name: Refresh
         env:
           GOV24_SERVICE_KEY: ${{ secrets.GOV24_SERVICE_KEY }}
+          TZ: Asia/Seoul  # fetched_at is the Korean date
         run: |
           if [ -z "$GOV24_SERVICE_KEY" ]; then echo "secret GOV24_SERVICE_KEY not set; skipping"; exit 0; fi
           git config user.name "github-actions[bot]"
