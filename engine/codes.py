@@ -3,8 +3,8 @@
 Within a group, flagged codes list the eligible categories (OR); "해당사항없음" (NONE_CODES) adds
 people with none of them, and a group with every code flagged has no constraint. Checked on the
 2026-12-10 snapshot: 9,054 of 10,890 services flag both genders, 7,723 all five income bands.
-Codes not listed here are ignored;
-corporate codes (JA21xx/JA22xx) are handled in match.py as a text check.
+Codes not listed here are ignored. Corporate codes (JA21xx/JA22xx) are a text check for a person
+and the BUSINESS_GROUPS conditions for a business applicant.
 """
 
 AGE_FROM = "JA0110"
@@ -63,6 +63,16 @@ GROUPS: dict[str, dict[str, tuple[str, str]]] = {
 CORPORATE_CODES = {"JA2101": "중소기업", "JA2102": "사회복지시설", "JA2103": "기관/단체",
                    "JA2201": "제조업", "JA2202": "농업,임업 및 어업", "JA2203": "정보통신업", "JA2299": "기타업종"}
 
+# Business applicant (profile applicant "business"/"both"). gov24 has no 중견·대기업 code: "large" matches
+# no org code, so a service limited to 중소기업 fails for it and an unconstrained one stays open.
+BUSINESS_GROUPS: dict[str, dict[str, tuple[str, str]]] = {
+    "org_type": {"JA2101": ("org_type", "sme"), "JA2102": ("org_type", "welfare"), "JA2103": ("org_type", "agency")},
+    "industry": {"JA2201": ("industry", "manufacturing"), "JA2202": ("industry", "agri_fish"),
+                 "JA2203": ("industry", "ict"), "JA2299": ("industry", "other")},
+}
+BUSINESS_VALUES = {"org_type": {"sme", "large", "welfare", "agency"},
+                   "industry": {"manufacturing", "agri_fish", "ict", "other"}}
+
 # "해당사항없음": also open to people who have none of the group's categories.
 NONE_CODES = {"personal": "JA0322", "household": "JA0410"}
 IGNORED = set(NONE_CODES.values())
@@ -74,6 +84,9 @@ FIELD_LABELS = {
     "income_band": "가구 소득(기준중위소득 구간)", "household": "가구 형태(1인·다자녀·한부모·무주택 등)",
     "children_stages": "본인 또는 자녀의 학령(초·중·고·대학)", "work": "일 상태(직장·구직·자영업·창업 준비·폐업)",
     "special": "해당 사항(임신·출산·장애·보훈·농어업 등)", "business_type": "사업 업종",
+    "org_type": "사업체 형태(중소기업·중견/대기업·기관/단체·사회복지시설)",
+    "industry": "사업체 업종(제조·농림어업·정보통신·기타)",
+    "business_sido": "사업장 시·도", "business_sigungu": "사업장 시·군·구",
 }
 
 VALID_VALUES: dict[str, set[str]] = {}

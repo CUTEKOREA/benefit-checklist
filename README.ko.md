@@ -82,6 +82,15 @@ python3 -m engine.cli checklist --profile p.json --out out/
 
 조건 그룹은 OR 목록입니다. `JA0322`와 `JA0410`의 “해당사항없음”은 해당 그룹의 범주에 속하지 않는 사람도 받는다는 뜻입니다. 연령 경계값 `0`과 `120`은 열린 경계로 봅니다. 법인/시설/단체만을 위한 서비스는 개인 대상에서 제외합니다.
 
+### 법인·사업자
+
+프로필에 `"applicant": "business"`를 넣으면 법인·사업자 기준으로, `"both"`를 넣으면 개인과 법인을 함께 판정합니다. 체크리스트는 「개인·가구용」과 「법인·사업자용」 두 절로 나뉘고, 마감 달력은 한 파일로 합칩니다.
+
+- 탈락 근거는 사용자구분(개인 전용, 소상공인 전용)과 사업장 지역뿐입니다.
+- 정부24의 기업 규모·업종 코드는 느슨합니다. 「중소기업」 코드가 붙은 **603건** 중 **385건**은 지원대상·선정기준에 ‘중소’도 ‘소상공인’도 나오지 않습니다. 그래서 코드가 어긋나면 탈락시키지 않고 「규모·형태 확인」·「업종 확인」 줄을 붙여 `unknown`으로 둡니다.
+- 중견·대기업(`large`)은 정부24에 별도 코드가 없습니다. 「중소기업」 코드만 있고 본문에 중소·소상공인 언급이 없으면 `eligible_with_checks`와 「규모 확인」 줄로 둡니다.
+- `keywords`로 관심 분야를 좁힐 수 있습니다. 예제는 `examples/profile.business.json`(원양·수산, 서울 사업장)입니다.
+
 연령 범위도 받습니다. “40대”는 `[40,49]`로 처리하며, 범위가 자격 경계를 가로지르면 되묻습니다. 정보가 부족하면 엔진이 가장 많은 판정을 바꿀 질문을 반환하고, 스킬은 최대 **2–3개**를 묻습니다.
 
 ### 지역 배치
@@ -128,6 +137,11 @@ python3 -m engine.cli checklist --profile p.json --out out/
 | `business_type` | 사업 유형 |
 | `special` | `pre_parent`, `pregnant`, `birth_adoption`, `disabled`, `veteran`, `ill`, `farmer`, `fisher`, `livestock`, `forestry` |
 | `crisis` | `true`이면 긴급복지 안내 |
+| `applicant` | `person`(기본) / `business` / `both` |
+| `org_type` | `sme`, `large`, `agency`, `welfare` |
+| `industry` | `manufacturing`, `agri_fish`, `ict`, `other` |
+| `business_sido`, `business_sigungu` | 사업장 소재지. 없으면 `sido`·`sigungu` 사용 |
+| `keywords` | 관심 분야 단어 목록. 제도 이름·지원대상에 하나라도 있는 것만 남김 |
 
 ## 개인정보
 
@@ -162,7 +176,7 @@ python3 -m engine.cli checklist --profile p.json --out out/
 
 ## 개발
 
-테스트 **83개**를 실행합니다.
+테스트 **97개**를 실행합니다.
 
 ```sh
 python3 -m unittest discover -s tests -t .

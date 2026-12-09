@@ -1,0 +1,13 @@
+{
+  "applicant": "both",
+  "age_range": [40, 49],
+  "sido": "서울",
+  "sigungu": "강동구",
+  "income_band": "101-200",
+  "work": ["employee"],
+  "org_type": "large",
+  "industry": "agri_fish",
+  "business_sido": "서울",
+  "business_sigungu": "강동구",
+  "keywords": ["수산", "원양", "어선"]
+}

@@ -82,6 +82,15 @@ Text from 지원대상 and 선정기준 always accompanies the result as **추�
 
 Condition groups are OR lists. `JA0322` and `JA0410` (“해당사항없음”) mean a service also admits people with none of that group’s categories. Age bounds of `0` and `120` are open. Services limited to 법인/시설/단체 are excluded for individuals.
 
+### Businesses
+
+Set `"applicant": "business"` to judge for a company, or `"both"` to judge a person and their business together. The checklist then has two sections (개인·가구용 and 법인·사업자용); the calendar stays one file.
+
+- A service is ruled out only by who may apply (individuals only, 소상공인 only) and by the business location.
+- gov24's company size and industry codes are loose: **385** of the **603** services tagged 중소기업 mention neither 중소 nor 소상공인 in their target or criteria text. A code mismatch therefore adds a 「규모·형태 확인」 or 「업종 확인」 check and leaves the service `unknown` instead of rejecting it.
+- gov24 has no code for mid-size or large firms (`large`). A service tagged only 중소기업 whose text mentions neither becomes `eligible_with_checks` with a 「규모 확인」 check.
+- `keywords` narrows the search to a field. See `examples/profile.business.json` (deep-sea fishing and seafood, business in Seoul).
+
 Age ranges are supported: “40대” becomes `[40,49]`. If a range crosses an eligibility limit, the engine asks for clarification. For missing information, it returns the questions that would change the most verdicts; the skill asks at most **2–3**.
 
 ### Region placement
@@ -128,6 +137,11 @@ A missing key means **unknown**. `[]` means **none**.
 | `business_type` | Business type |
 | `special` | `pre_parent`, `pregnant`, `birth_adoption`, `disabled`, `veteran`, `ill`, `farmer`, `fisher`, `livestock`, `forestry` |
 | `crisis` | `true` triggers emergency-welfare guidance |
+| `applicant` | `person` (default) / `business` / `both` |
+| `org_type` | `sme`, `large`, `agency`, `welfare` |
+| `industry` | `manufacturing`, `agri_fish`, `ict`, `other` |
+| `business_sido`, `business_sigungu` | Business location; falls back to `sido`/`sigungu` |
+| `keywords` | Field words; keeps only services whose name or target text contains one |
 
 ## Privacy
 
@@ -162,7 +176,7 @@ Repository license: **MIT**. Copyright **CUTEKOREA**. The source data’s portal
 
 ## Development
 
-Run the **83 tests**:
+Run the **97 tests**:
 
 ```sh
 python3 -m unittest discover -s tests -t .

@@ -4,11 +4,13 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Literal
 
-from .codes import AGE_FROM, AGE_TO, CONDITION_MAP, CORPORATE_CODES, GROUPS, IGNORED, NONE_CODES, flagged
+from .codes import (AGE_FROM, AGE_TO, BUSINESS_GROUPS, CONDITION_MAP, CORPORATE_CODES, GROUPS, IGNORED, NONE_CODES,
+                    flagged)
 from .profile import _SIDO_LOOKUP, SIDO, Profile, normalize_sido
 
 FIELD_GROUP_LABEL = {"personal": "개인 해당 사항", "household": "가구 형태"}
@@ -266,6 +268,78 @@ def judge(record: dict, profile: Profile) -> Judgement:
     if used == 0 or j.missing_fields or unresolved or region_unsure or any(t.startswith("법인·단체") for t in j.text_checks):
         j.verdict = "unknown"  # no coded basis, or something coded is still open
     elif prose:
+        j.verdict = "eligible_with_checks"
+    else:
+        j.verdict = "eligible"
+    return j
+
+
+def _prose(record: dict) -> list[str]:
+    prose = [t for t in (_text(record, "지원대상"), _text(record, "선정기준")) if t]
+    if len(prose) == 2 and _same_text(*prose):
+        prose = [max(prose, key=lambda t: len(re.sub(r"\s+", "", t)))]
+    return prose
+
+
+def judge_business(record: dict, profile: Profile) -> Judgement:
+    """Same verdicts as judge(), for a business applicant: who may apply (사용자구분), where the
+    business is, and the corporate codes. Personal codes (age, income, household) are not used."""
+    lst = record.get("list") or {}
+    j = Judgement(service_id=str(lst.get("서비스ID") or ""), verdict="unknown")
+    users = str(lst.get("사용자구분") or "")
+    small = "소상공인" in users and "법인/시설/단체" not in users
+    if "법인/시설/단체" not in users and not small:
+        j.verdict, j.failed = "ineligible", ["개인·가구 대상"]
+        return j
+    if small:
+        if profile.org_type in ("large", "welfare", "agency"):
+            j.verdict, j.failed = "ineligible", ["소상공인 대상"]
+            return j
+        j.text_checks.append("소상공인 대상: 업종별 상시근로자 수·매출 기준 확인")
+    # Any business location given replaces the residence district; only the sido falls back.
+    own_site = profile.business_sido or profile.business_sigungu
+    site = replace(profile, sido=profile.business_sido or profile.sido,
+                   sigungu=profile.business_sigungu if own_site else profile.sigungu)
+    region = in_region(record, site)
+    if region is False:
+        j.verdict, j.failed = "ineligible", ["지역"]
+        return j
+    if region is None:
+        j.missing_fields.append("business_sido")
+    placed = _region_of(record)
+    if placed and placed[1] == PHONE_ONLY:
+        j.text_checks.append(f"지역 확인: 기관 소재지({placed[0]})만 확인됨, 시·군·구 한정 사업일 수 있음")
+    used, soft = 0, False
+    cond = record.get("conditions") or {}
+    prose = _prose(record)
+    for gname, codes in BUSINESS_GROUPS.items():
+        res = _group_status(gname, codes, cond, profile)
+        if res is None:
+            continue
+        used += 1
+        status, missing, labels = res
+        if status == "match":
+            j.matched.append(gname)
+        elif status == "unknown":
+            j.missing_fields.extend(missing)
+        elif gname == "org_type" and profile.org_type == "large" and "JA2101" in labels:
+            # gov24 tags most company programmes 중소기업: 385 of 603 never say 중소 in their text (12-09).
+            j.text_checks.append("규모 확인: 정부24 분류는 「중소기업」, 중견·대기업 신청 가능 여부는 공고 확인")
+            soft = soft or any(w in " ".join(prose) for w in ("중소", "소상공인"))
+        else:
+            # Corporate tags are loose (수산식품 수출 바우처 is tagged 기관/단체 only, 합작수산물 관세 감면
+            # 기타업종), so a mismatch is a check to make, never a rejection.
+            kind = "업종" if gname == "industry" else "규모·형태"
+            j.text_checks.append(f"{kind} 확인: 정부24 분류는 " + ", ".join(CORPORATE_CODES[c] for c in labels))
+            soft = True
+    j.missing_fields = sorted(set(j.missing_fields))
+    if j.failed:
+        j.verdict = "ineligible"
+        return j
+    j.text_checks.extend(prose)
+    if used == 0 or j.missing_fields or soft or small or (placed and placed[1] == PHONE_ONLY):
+        j.verdict = "unknown"
+    elif j.text_checks:  # prose or a 규모 확인 line still to check
         j.verdict = "eligible_with_checks"
     else:
         j.verdict = "eligible"

@@ -112,7 +112,7 @@ def build_items(records: dict[str, dict], judgements: list[Judgement], today: da
     return items
 
 
-def _item_html(i: ChecklistItem, today: date) -> str:
+def _item_html(i: ChecklistItem, today: date, anchor: str = "s-") -> str:
     st = i.deadline.status(today)
     due = i.deadline.due.isoformat() if i.deadline.due else (i.deadline.raw or "기재 없음")
     rows = [f"<li>☐ 서류: {escape(d)}</li>" for d in i.documents]
@@ -125,19 +125,19 @@ def _item_html(i: ChecklistItem, today: date) -> str:
     warn = ""
     if i.deadline.rollover_risk(today):
         warn = '<p class="warn">연말이라 내년 공고로 바뀔 수 있습니다. 새 공고를 확인하세요.</p>'
-    return (f'<section class="item {escape(st)}" id="s-{escape(i.service_id)}"><h2>{escape(i.name)}</h2>'
+    return (f'<section class="item {escape(st)}" id="{anchor}{escape(i.service_id)}"><h2>{escape(i.name)}</h2>'
             f'<p class="meta"><b>{escape(verdict_label(i))}</b> · {escape(STATUS_LABEL[st])} · 기한: {escape(due)}'
             f' · {escape(i.agency)}{" · 문의 " + escape(i.phone) if i.phone else ""}</p>{warn}'
             f'<ul>{"".join(rows)}</ul></section>')
 
 
-def _overview(items: list[ChecklistItem], today: date) -> str:
+def _overview(items: list[ChecklistItem], today: date, anchor: str = "s-") -> str:
     """One-screen table of the detailed items, linking to each card."""
     rows = []
     for n, i in enumerate(items, 1):
         st = i.deadline.status(today)
         due = i.deadline.due.isoformat() if i.deadline.due else STATUS_LABEL[st]
-        rows.append(f'<tr><td>{n}</td><td><a href="#s-{escape(i.service_id)}">{escape(i.name)}</a></td>'
+        rows.append(f'<tr><td>{n}</td><td><a href="#{anchor}{escape(i.service_id)}">{escape(i.name)}</a></td>'
                     f"<td>{escape(verdict_label(i))}</td><td>{escape(due)}</td></tr>")
     return ("<h2 class='more-h'>한눈에 보기</h2><table class='ov'><thead><tr><th>#</th><th>제도</th><th>판정</th>"
             f"<th>기한</th></tr></thead><tbody>{''.join(rows)}</tbody></table>")
@@ -155,6 +155,23 @@ def _brief_list(items: list[ChecklistItem], limit: int, today: date) -> str:
     return f"<ul class='brief'>{''.join(rows)}</ul>{more}"
 
 
+def _body(items: list[ChecklistItem], today: date, anchor: str) -> str:
+    live = [i for i in items if i.deadline.status(today) != "closed"]
+    closed = [i for i in items if i.deadline.status(today) == "closed"]
+    likely = [i for i in live if i.verdict != "unknown"]
+    detail, rest = likely[:DETAIL_MAX], likely[DETAIL_MAX:] + [i for i in live if i.verdict == "unknown"]
+    rest.sort(key=lambda i: (VERDICT_ORDER[i.verdict], -i.views, i.name))
+    body = (_overview(detail, today, anchor) + "".join(_item_html(i, today, anchor) for i in detail)
+            if detail else "<p>조건에 맞는 제도를 찾지 못했습니다.</p>")
+    if rest:
+        body += (f"<h2 class='more-h'>더 볼 만한 제도 {len(rest)}건</h2>"
+                 "<p class='sub'>자격을 단정할 수 없거나 앞 목록에 다 싣지 못한 제도입니다. 조회가 많은 순입니다.</p>"
+                 + _brief_list(rest, BRIEF_MAX, today))
+    if closed:
+        body += f"<h2 class='closed-h'>기한이 지난 제도 {len(closed)}건(참고)</h2>" + _brief_list(closed, CLOSED_MAX, today)
+    return body
+
+
 def render_html(items: list[ChecklistItem], meta: dict, today: date | None = None) -> str:
     today = today or date.today()
     head = []
@@ -163,19 +180,13 @@ def render_html(items: list[ChecklistItem], meta: dict, today: date | None = Non
     if meta.get("stale"):
         head.append(f'<p class="warn">제도 자료가 {int(meta.get("age_days", 0))}일 지났습니다. '
                     f'최신 내용은 보조금24에서 확인하세요.</p>')
-    live = [i for i in items if i.deadline.status(today) != "closed"]
-    closed = [i for i in items if i.deadline.status(today) == "closed"]
-    likely = [i for i in live if i.verdict != "unknown"]
-    detail, rest = likely[:DETAIL_MAX], likely[DETAIL_MAX:] + [i for i in live if i.verdict == "unknown"]
-    rest.sort(key=lambda i: (VERDICT_ORDER[i.verdict], -i.views, i.name))
-    body = (_overview(detail, today) + "".join(_item_html(i, today) for i in detail)
-            if detail else "<p>조건에 맞는 제도를 찾지 못했습니다.</p>")
-    if rest:
-        body += (f"<h2 class='more-h'>더 볼 만한 제도 {len(rest)}건</h2>"
-                 "<p class='sub'>자격을 단정할 수 없거나 앞 목록에 다 싣지 못한 제도입니다. 조회가 많은 순입니다.</p>"
-                 + _brief_list(rest, BRIEF_MAX, today))
-    if closed:
-        body += f"<h2 class='closed-h'>기한이 지난 제도 {len(closed)}건(참고)</h2>" + _brief_list(closed, CLOSED_MAX, today)
+    # A plain item list is one untitled section; the CLI passes (title, items) pairs for person + business.
+    sections = items if items and isinstance(items[0], tuple) else [("", items)]
+    body = ""
+    for n, (title, its) in enumerate(sections):
+        if title:
+            body += f"<h2 class='track-h'>{escape(title)} {len(its)}건</h2>"
+        body += _body(its, today, "s-" if n == 0 else "s-b-")
     return f"""<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>정부 혜택 신청 체크리스트</title>
 <style>
@@ -185,7 +196,7 @@ h1{{font-size:22px;margin:0 0 4px}} h2{{font-size:17px;margin:0 0 4px}}
 .meta{{margin:0 0 6px;color:#333;font-size:14px}} ul{{margin:0;padding-left:4px;list-style:none}} li{{margin:2px 0;font-size:14px}}
 .crisis{{border:2px solid #b00;padding:10px;font-weight:bold}} .warn{{background:#fff4d6;padding:6px 10px}}
 .ov{{border-collapse:collapse;width:100%;margin:0 0 20px;font-size:14px}} .ov th,.ov td{{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}} .ov a{{color:#111}}
-.closed{{opacity:.6}} .brief li{{margin:3px 0}} .more-h,.closed-h{{margin-top:20px}} footer{{margin-top:20px;font-size:13px;color:#444;border-top:1px solid #ccc;padding-top:8px}}
+.track-h{{font-size:20px;margin:28px 0 10px;border-bottom:2px solid #111}} .closed{{opacity:.6}} .brief li{{margin:3px 0}} .more-h,.closed-h{{margin-top:20px}} footer{{margin-top:20px;font-size:13px;color:#444;border-top:1px solid #ccc;padding-top:8px}}
 @media print{{@page{{size:A4;margin:14mm}} body{{margin:0;max-width:none}} a{{color:#111}}}}
 </style></head><body>
 {"".join(head)}

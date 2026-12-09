@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 
-from .codes import VALID_VALUES
+from .codes import BUSINESS_VALUES, VALID_VALUES
 
 SIDO = {
     "서울": ("서울특별시", "서울시"), "부산": ("부산광역시",), "대구": ("대구광역시",), "인천": ("인천광역시",),
@@ -40,6 +40,17 @@ class Profile:
     special: set[str] | None = None
     business_type: str | None = None
     crisis: bool = False
+    # Business applicant: "person" (default), "business" or "both" decides which tracks are judged.
+    applicant: str = "person"
+    org_type: str | None = None
+    industry: str | None = None
+    business_sido: str | None = None  # falls back to sido when not given
+    business_sigungu: str | None = None
+    keywords: tuple[str, ...] = ()  # keep only services whose name/target mentions one of these
+
+    @property
+    def tracks(self) -> tuple[str, ...]:
+        return ("person", "business") if self.applicant == "both" else (self.applicant,)
 
     @classmethod
     def from_dict(cls, d: dict) -> "Profile":
@@ -62,13 +73,25 @@ class Profile:
                 p.age_range = (v[0], v[1])
             elif k == "crisis":
                 p.crisis = bool(v)
-            elif k == "sido":
+            elif k in ("sido", "business_sido"):
                 s = normalize_sido(v)
                 if not s:
-                    raise ValueError("invalid sido")
-                p.sido = s
-            elif k == "sigungu":
-                p.sigungu = str(v).strip() or None
+                    raise ValueError(f"invalid {k}")
+                setattr(p, k, s)
+            elif k in ("sigungu", "business_sigungu"):
+                setattr(p, k, str(v).strip() or None)
+            elif k == "applicant":
+                if v not in ("person", "business", "both"):
+                    raise ValueError("invalid applicant")
+                p.applicant = v
+            elif k in BUSINESS_VALUES:
+                if v not in BUSINESS_VALUES[k]:
+                    raise ValueError(f"invalid {k}")
+                setattr(p, k, v)
+            elif k == "keywords":
+                if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+                    raise ValueError("invalid keywords")
+                p.keywords = tuple(x.strip() for x in v if x.strip())
             elif k in SET_FIELDS:
                 vals = set(v)
                 bad = vals - VALID_VALUES[k]
@@ -89,4 +112,10 @@ class Profile:
         lo = self.age if self.age is not None else (self.age_range[0] if self.age_range else None)
         if lo is not None:
             parts.append(f"{lo // 10 * 10}대")
+        if self.applicant != "person":
+            org = {"sme": "중소기업", "large": "중견·대기업", "welfare": "사회복지시설", "agency": "기관·단체"}
+            biz = [org.get(self.org_type or "", ""), f"사업장 {self.business_sido or self.sido or '미입력'}"]
+            parts.append("사업체: " + " ".join(b for b in biz if b))
+        if self.keywords:
+            parts.append("관심 분야: " + "·".join(self.keywords))
         return " ".join(parts) or "조건 미입력"

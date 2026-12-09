@@ -1,6 +1,6 @@
 ---
 name: benefit-checklist
-description: 한국 정부·지자체 혜택(보조금24) 중 이용자에게 해당할 만한 제도를 실제 제도 자료와 지원조건 대조로 찾아, 인쇄용 신청 체크리스트(HTML)와 마감일 달력(.ics)을 만든다. "받을 수 있는 정부 지원금", "보조금 찾아줘", "나한테 해당하는 혜택", "지원금 체크리스트", "청년·출산·자영업 지원 뭐 있어" 같은 요청에 쓴다. 신청 대행·정부24 로그인·금액 확정에는 쓰지 않는다.
+description: 한국 정부·지자체 혜택(보조금24) 중 이용자에게 해당할 만한 제도를 실제 제도 자료와 지원조건 대조로 찾아, 인쇄용 신청 체크리스트(HTML)와 마감일 달력(.ics)을 만든다. "받을 수 있는 정부 지원금", "보조금 찾아줘", "나한테 해당하는 혜택", "지원금 체크리스트", "청년·출산·자영업 지원 뭐 있어", "우리 회사가 받을 수 있는 지원사업", "법인 지원사업 찾아줘" 같은 요청에 쓴다. 개인·가구와 법인·사업자를 함께 볼 수 있다. 신청 대행·정부24 로그인·금액 확정에는 쓰지 않는다.
 license: MIT
 compatibility: Python 3.11+ (standard library only). No network or API key at run time; the bundled snapshot is used.
 ---
@@ -33,9 +33,16 @@ compatibility: Python 3.11+ (standard library only). No network or API key at ru
 | `business_type` | `food` 음식점, `manufacturing` 제조, `other` |
 | `special` | `pre_parent` 예비부모·난임, `pregnant`, `birth_adoption`, `disabled`, `veteran`, `ill`, `farmer`, `fisher`, `livestock`, `forestry` |
 | `crisis` | 당장 생활비·월세·공과금을 못 낼 상황이라고 하면 `true` |
+| `applicant` | `person`(기본, 개인·가구), `business`(법인·사업자), `both`(둘 다). 회사·사업체 지원을 물으면 `business`, 본인과 회사를 같이 보자고 하면 `both` |
+| `org_type` | `sme` 중소기업, `large` 중견·대기업, `agency` 기관·단체, `welfare` 사회복지시설 |
+| `industry` | `manufacturing` 제조, `agri_fish` 농림어업, `ict` 정보통신, `other` 기타 |
+| `business_sido`·`business_sigungu` | 사업장 소재지. 없으면 `sido`·`sigungu`를 쓴다 |
+| `keywords` | 관심 분야 단어 목록. 예: `["수산", "원양"]`. 제도 이름·지원대상에 하나라도 들어간 것만 남긴다 |
 
 `[]`(없음)과 키 생략(모름)은 다르다. 이용자가 말하지 않은 것은 생략한다.
 주민번호·정확한 주소·소득 금액·이름은 묻지도 적지도 않는다.
+
+법인 판정은 사용자구분(법인/시설/단체·소상공인)과 사업장 지역만 탈락 근거로 쓴다. 정부24의 기업 규모·업종 코드는 느슨해서(「중소기업」 코드 603건 중 385건은 본문에 중소·소상공인 언급이 없다) 어긋나면 「규모·형태 확인」·「업종 확인」 줄로만 붙는다. 회사의 상시근로자 수·매출·법인등록번호는 묻지 않는다.
 
 `crisis`가 참이면 다른 말보다 먼저 이렇게 안내한다:
 > 당장 생활비·월세·공과금이 어렵다면 보건복지상담센터 129 또는 주소지 행정복지센터에 긴급복지지원을 먼저 문의하세요.
@@ -46,6 +53,7 @@ compatibility: Python 3.11+ (standard library only). No network or API key at ru
 python3 -m engine.cli candidates --profile "$P" --limit 10
 ```
 
+`applicant`가 `both`이면 출력이 `tracks.person`·`tracks.business` 둘로 나뉜다. 각각을 「개인·가구」「법인·사업자」로 나눠 같은 방식으로 보여 준다.
 출력 JSON의 `candidates` 상위 5개를 제도 이름·판정·기한(`deadline_status`, `due`)으로 먼저 보여 준다. 기한이 지난 제도는 후보에서 빠지고 `closed_count`로만 온다. 0보다 크면 「기한이 지난 제도 N건은 체크리스트 참고란에 있다」고 한 줄 덧붙인다. 판정 표기:
 
 | verdict | 표기 |
