@@ -1,0 +1,11 @@
+{
+  "age": 29,
+  "gender": "female",
+  "sido": "서울",
+  "sigungu": "관악구",
+  "income_band": "51-75",
+  "household": ["single", "no_home"],
+  "children_stages": [],
+  "work": ["jobseeker"],
+  "special": []
+}

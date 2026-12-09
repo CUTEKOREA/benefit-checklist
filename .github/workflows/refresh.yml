@@ -1,0 +1,26 @@
+name: refresh-snapshot
+# Weekly re-fetch of the gov24 snapshot. Needs the repository secret GOV24_SERVICE_KEY
+# (data.go.kr key for dataset 15113968). Without it the job skips.
+on:
+  schedule:
+    - cron: "0 21 * * 0"   # Monday 06:00 KST
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh
+        env:
+          GOV24_SERVICE_KEY: ${{ secrets.GOV24_SERVICE_KEY }}
+        run: |
+          if [ -z "$GOV24_SERVICE_KEY" ]; then echo "secret GOV24_SERVICE_KEY not set; skipping"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python -m unittest discover -s tests -t .
+          BENEFIT_PUSH=1 bash scripts/refresh_snapshot.sh

@@ -1,0 +1,51 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//benefit-checklist//KO
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:95e59f95949e08b0553f@benefit-checklist
+DTSTAMP:20261210T000000Z
+DTSTART;VALUE=DATE:20261218
+DTEND;VALUE=DATE:20261219
+SUMMARY:신청 마감: 전동식 사출성형기 지원
+DESCRIPTION:https://online.kepco.co.kr/ 금액·자격·기간은 기관 
+ 최종 확인이 필요합니다.
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P7D
+DESCRIPTION:7일 뒤 마감: 전동식 사출성형기 지원
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:b7496f398bca659c7802@benefit-checklist
+DTSTAMP:20261210T000000Z
+DTSTART;VALUE=DATE:20261231
+DTEND;VALUE=DATE:20270101
+SUMMARY:신청 마감: 복지할인 고효율가전 구매비용 지원사
+ 업
+DESCRIPTION:https://en-ter.co.kr/support/main/main.do 금액·자격·기
+ 간은 기관 최종 확인이 필요합니다.
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P7D
+DESCRIPTION:7일 뒤 마감: 복지할인 고효율가전 구매비용 지
+ 원사업
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:1aabebb57822af12f6ed@benefit-checklist
+DTSTAMP:20261210T000000Z
+DTSTART;VALUE=DATE:20261231
+DTEND;VALUE=DATE:20270101
+SUMMARY:신청 마감: 국가대표선수촌 개방 프로그램(견학) 
+ 제공
+DESCRIPTION:https://www.sports.or.kr/sports/main/contents.do?menuNo=200148 
+ 금액·자격·기간은 기관 최종 확인이 필요합니다.
+BEGIN:VALARM
+ACTION:DISPLAY
+TRIGGER:-P7D
+DESCRIPTION:7일 뒤 마감: 국가대표선수촌 개방 프로그램(견
+ 학) 제공
+END:VALARM
+END:VEVENT
+END:VCALENDAR
